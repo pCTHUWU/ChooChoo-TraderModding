@@ -46,11 +46,11 @@ namespace TraderModding
 
         public static void AddItemPriceTag(ModdingSelectableItemView modItemView, Item item, bool addToGlobalList = true)
         {
-            TextMeshProUGUI caption = (TextMeshProUGUI)FieldInfos.GridItemView_Caption.GetValue(modItemView);
+            TextMeshProUGUI caption = modItemView.Caption;
             ItemViewStats itemViewStats = modItemView.ItemViewStats;
             if (itemViewStats == null) { ConsoleScreen.LogError("Couldn't add price tag (itemViewStats == null)"); return; }
 
-            Image modTypeIcon = (Image) FieldInfos.ItemViewStats_modTypeIcon.GetValue(itemViewStats);
+           Image modTypeIcon = itemViewStats._modTypeIcon;
 
             if (caption != null && modTypeIcon != null)
             {
@@ -71,7 +71,7 @@ namespace TraderModding
                         costText = costText.Substring(1);
 
                     // Add a black background
-                    Image colorPanel = (Image)FieldInfos.ItemView_ColorPanel.GetValue(modItemView);
+                    Image colorPanel = modItemView.ColorPanel;
 
                     GameObject itemPriceTagBackground = GameObject.Instantiate(colorPanel.gameObject, modTypeIcon.transform, false);
                     itemPriceTagBackground.name = "ItemPriceTagBG2";
@@ -112,12 +112,10 @@ namespace TraderModding
 
 
                     // Disable the not in eq icon
-                    GameObject notAvailableIconGO = (GameObject)FieldInfos.ModdingSelectableItemView_NotAvailableIcon.GetValue(modItemView);
-                    if (notAvailableIconGO != null)
-                        notAvailableIconGO.SetActive(false);
-                    GameObject availableIconGO = (GameObject)FieldInfos.ModdingSelectableItemView_AvailableFromMerchantsIcon.GetValue(modItemView);
-                    if (availableIconGO != null)
-                        availableIconGO.SetActive(false);
+                    if (modItemView._notAvailable != null)
+                        modItemView._notAvailable.SetActive(false);
+                    if (modItemView._availableFromMerchants != null)
+                        modItemView._availableFromMerchants.SetActive(false);
                 }
             }
         }

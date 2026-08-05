@@ -50,7 +50,7 @@ namespace TraderModding
                 return;
 
 
-            Image colorPanel = (Image)FieldInfos.ItemView_ColorPanel.GetValue(modItemView as ItemView);
+            Image colorPanel = modItemView.ColorPanel;
             if (colorPanel == null) { ConsoleScreen.LogError("Couldn't create background color panel"); return; }
 
             // Add the highlight background
@@ -66,7 +66,7 @@ namespace TraderModding
 
         public static void RestoreBorder(ModdingSelectableItemView modItemView)
         {
-            Image borderImg = (Image)FieldInfos.ItemView_Border.GetValue(modItemView);
+            Image borderImg = modItemView._border;
             if (borderImg != null)
             {
                 // Border
@@ -114,17 +114,17 @@ namespace TraderModding
         protected override MethodBase GetTargetMethod()
         {
             return AccessTools.FirstMethod(typeof(ModdingScreenSlotView),
-                x => x.Name == nameof(ModdingScreenSlotView.method_0));
+                x => x.Name == nameof(ModdingScreenSlotView.CreateModdingItemView));
         }
 
         [PatchPostfix]
         private static void PostFix(ModdingScreenSlotView __instance, Item item)
         {
-            Slot slot = (Slot)FieldInfos.ModdingScreenSlotView_slot_0.GetValue(__instance);
+            Slot slot = (Slot)FieldInfos.ModdingScreenSlotView_slot.GetValue(__instance);
             if (slot == null || slot.ContainedItem == null)
                 return;
 
-            RectTransform moddingContainer = (RectTransform)FieldInfos.ModdingScreenSlotView__moddingItemContainer.GetValue(__instance);
+            RectTransform moddingContainer = __instance._moddingItemContainer;
             Transform modView = moddingContainer.transform.GetChild(0);
             if (modView == null) return;
 
@@ -137,10 +137,10 @@ namespace TraderModding
                 DropDownPatch.RestoreBorder(modItemView);
             else
             {
-                Image borderImg = (Image)FieldInfos.ItemView_Border.GetValue(modItemView);
+                Image borderImg = modItemView._border;
                 if (borderImg == null) return;
                 RectTransform borderRect = borderImg.gameObject.GetComponent<RectTransform>();
-
+                
                 // I can't for the life of me find the border shadow reference in the assembly, so find it by transform :/
                 Image borderShadow = null;
                 Transform borderShadowTransform = modView.Find("Border Shadow");

@@ -1,16 +1,19 @@
-﻿using SPTarkov.DI.Annotations;
+﻿using SPTarkov.Common.Models.Logging;
+using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Extensions;
-using SPTarkov.Server.Core.Helpers;
+using SPTarkov.Server.Core.Helpers.Items;
+using SPTarkov.Server.Core.Helpers.Profile;
+using SPTarkov.Server.Core.Helpers.Ragfair;
+using SPTarkov.Server.Core.Helpers.Traders;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Config;
-using SPTarkov.Server.Core.Models.Utils;
-using SPTarkov.Server.Core.Servers;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Utils;
-using SPTarkov.Server.Core.Services;
+using SPTarkov.Server.Core.Services.Ragfair;
 
 namespace TraderModding;
 
@@ -36,7 +39,7 @@ class TraderData
 [Injectable(TypePriority = Int32.MaxValue)]
 public class TraderModding : IOnLoad
 {
-    public Task OnLoad() { return Task.CompletedTask; }
+    public Task OnLoadAsync(CancellationToken cancellationToken) { return Task.CompletedTask; }
     
     public static ISptLogger<TraderModding> logger;
 
@@ -50,52 +53,47 @@ public class TraderModding : IOnLoad
 [Injectable]
 public class TraderModdingRouter : StaticRouter
 {
-    private static readonly ConfigServer configServer = ServiceLocator.ServiceProvider.GetRequiredService<ConfigServer>();
-    private static readonly RagfairServerHelper ragfairServerHelper = ServiceLocator.ServiceProvider.GetRequiredService<RagfairServerHelper>();
-    private static readonly RagfairPriceService ragfairPriceService = ServiceLocator.ServiceProvider.GetRequiredService<RagfairPriceService>();
-    private static readonly DatabaseService databaseService = ServiceLocator.ServiceProvider.GetRequiredService<DatabaseService>();
-    private static readonly ProfileHelper profileHelper = ServiceLocator.ServiceProvider.GetRequiredService<ProfileHelper>();
-    private static readonly TraderAssortHelper traderAssortHelper = ServiceLocator.ServiceProvider.GetRequiredService<TraderAssortHelper>();
-    private static readonly ItemHelper itemHelper = ServiceLocator.ServiceProvider.GetRequiredService<ItemHelper>();
-    private static readonly JsonUtil jsonUtil = ServiceLocator.ServiceProvider.GetRequiredService<JsonUtil>();
-    
-    private static readonly Dictionary<string, string> _money = new() {
-        {Money.ROUBLES, "r"}, { Money.DOLLARS, "d" }, {Money.EUROS, "e"}};
-    
+
+    private readonly TraderModdingCallback callback;
+
     public TraderModdingRouter(
         JsonUtil jsonUtil,
-        HttpResponseUtil httpResponseUtil) : base(
-        jsonUtil,
-        GetTraderModdingRoutes()
-    ){ }
-    
-    private static List<RouteAction> GetTraderModdingRoutes()
-    {
-        return
+        TraderModdingCallback callback)
+        : base(jsonUtil,
         [
-            new RouteAction(
+            new RouteAction<EmptyRequestData>(
                 "/choochoo-trader-modding/json",
-                async (
-                    url,
-                    info,
-                    sessionId,
-                    output
-                ) => await GetTraderMods(sessionId, false)
+                (url, info, sessionId, output, cancellationToken) =>
+                    callback.GetTraderMods(sessionId, false)
             ),
-            new RouteAction(
+            new RouteAction<EmptyRequestData>(
                 "/choochoo-trader-modding/json-flea",
-                async (
-                    url,
-                    info,
-                    sessionId,
-                    output
-                ) => await GetTraderMods(sessionId, true)
+                (url, info, sessionId, output, cancellationToken) =>
+                    callback.GetTraderMods(sessionId, true)
             )
-        ];
-    }
-    
-    private static ValueTask<string> GetTraderMods(MongoId sessionId, bool get_flea_items)
+        ])
     {
+        this.callback = callback;
+    }
+}
+
+[Injectable]
+public class TraderModdingCallback(
+    GlobalTable globalTable,
+    TradersTable tradersTable,
+    TemplateTable templateTable,
+    RagfairConfig ragfairConfig,
+    ProfileHelper profileHelper,
+    TraderAssortHelper traderAssortHelper,
+    ItemHelper itemHelper,
+    RagfairPriceService ragfairPriceService,
+    RagfairServerHelper ragfairServerHelper,
+    JsonUtil jsonUtil)
+{
+    SPTarkov.Server.Core.Services.Server.PostDbLoadService postDbLoadService;
+    
+    public ValueTask<string> GetTraderMods(MongoId sessionId, bool get_flea_items)
+    {  
         TraderData allTraderData = new TraderData
         {
             dollar_to_ruble = 146,
@@ -115,16 +113,16 @@ public class TraderModdingRouter : StaticRouter
         // Get any buy restriction modifiers for the profiles game version
         double buyRestrictionMaxBonus = 1.0;
         if (pmcData.Info != null && pmcData.Info.GameVersion != null &&
-            databaseService.GetGlobals().Configuration.TradingSettings.BuyRestrictionMaxBonus.TryGetValue(pmcData.Info.GameVersion, out var buyMaxBonus))
+            globalTable.Configuration.TradingSettings.BuyRestrictionMaxBonus.TryGetValue(pmcData.Info.GameVersion, out var buyMaxBonus))
         {
             buyRestrictionMaxBonus = buyMaxBonus.Multiplier;
         }
         
         // Check for flea unlock
-        bool fleaUnlocked = (pmcData.Info != null && pmcData.Info.Level != null && pmcData.Info.Level >= databaseService.GetGlobals().Configuration.RagFair.MinUserLevel);
+        bool fleaUnlocked = (pmcData.Info != null && pmcData.Info.Level != null && pmcData.Info.Level >= globalTable.Configuration.RagFair.MinUserLevel);
 
         // Get trader data
-        foreach (var trader in databaseService.GetTraders())
+        foreach (var trader in tradersTable)
         {
             // Skip traders without assorts
             if (trader.Value.Assort == null) continue;
@@ -205,9 +203,8 @@ public class TraderModdingRouter : StaticRouter
         
         // Fetch items not available from traders from flea
         if (get_flea_items && fleaUnlocked){
-            RagfairConfig ragfairConfig = configServer.GetConfig<RagfairConfig>();
             var priceRange = ragfairConfig.Dynamic.PriceRanges.Default;
-            var templates = databaseService.GetItems();
+            var templates = templateTable.Items;
             
             foreach (var titem in templates.Values)
             {
@@ -246,13 +243,20 @@ public class TraderModdingRouter : StaticRouter
         return new ValueTask<string>(json);
     }
     
-    static string getCostString(BarterScheme barterOffer)
+    private static readonly Dictionary<string, string> _money = new()
     {
+        { Money.ROUBLES, "r" }, { Money.DOLLARS, "d" }, { Money.EUROS, "e" }
+    };
+    
+    static string getCostString(BarterScheme barterOffer) {
         if (!_money.TryGetValue(barterOffer.Template, out var moneysuffix))
             return "";
-        
+    
         return ((int)Math.Ceiling(barterOffer.Count.GetValueOrDefault())) + moneysuffix;
     }
-
 }
+
+
+
+
 

@@ -61,8 +61,8 @@ namespace TraderModding
         public static List<MongoID> itemsToDetach = new List<MongoID>();
         
         // Fake stash for the available items when modding
-        public static StashItemClass fakestash = null;
-        public static TraderControllerClass fakestashTraderController = null;
+        public static Stash fakestash = null;
+        public static ItemController fakestashTraderController = null;
 
         // Gameobjects
         public static Toggle checkbox_availableOnly_toggle = null;

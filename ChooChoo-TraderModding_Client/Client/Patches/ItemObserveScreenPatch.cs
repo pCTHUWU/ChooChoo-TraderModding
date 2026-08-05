@@ -11,22 +11,18 @@ namespace TraderModding
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(ItemObserveScreen<EditBuildScreen.GClass3881, EditBuildScreen>), nameof(ItemObserveScreen<EditBuildScreen.GClass3881, EditBuildScreen>.Update));
+            return AccessTools.Method(typeof(ItemObserveScreen<EditBuildScreen.EditBuildScreenController, EditBuildScreen>), nameof(ItemObserveScreen<EditBuildScreen.EditBuildScreenController, EditBuildScreen>.Update));
         }
 
         [PatchPostfix]
-        public static void Postfix(ItemObserveScreen<EditBuildScreen.GClass3881, EditBuildScreen> __instance)
+        public static void Postfix(ItemObserveScreen<EditBuildScreen.EditBuildScreenController, EditBuildScreen> __instance)
         {
             if (__instance == null)
                 return;
 
             if (Globals.isOnModdingScreen)
             {
-                if (FieldInfos.ItemObserveScreen_weaponPreview == null)
-                    return;
-
-                WeaponPreview wp = FieldInfos.ItemObserveScreen_weaponPreview.GetValue(__instance) as WeaponPreview;
-
+                WeaponPreview wp = __instance._weaponPreview;
                 if (wp != null)
                 {
                     if (wp.WeaponPreviewCamera == null)
@@ -56,7 +52,7 @@ namespace TraderModding
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(ItemObserveScreen<EditBuildScreen.GClass3881, EditBuildScreen>), nameof(ItemObserveScreen<EditBuildScreen.GClass3881, EditBuildScreen>.method_6));
+            return AccessTools.Method(typeof(ItemObserveScreen<EditBuildScreen.EditBuildScreenController, EditBuildScreen>), nameof(ItemObserveScreen<EditBuildScreen.EditBuildScreenController, EditBuildScreen>.CreateModSlotViews));
         }
 
         [PatchPostfix]

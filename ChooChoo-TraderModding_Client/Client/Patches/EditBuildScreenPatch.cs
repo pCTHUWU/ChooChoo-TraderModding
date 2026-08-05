@@ -12,6 +12,7 @@ using UnityEngine.UI;
 using TMPro;
 using EFT;
 using Comfort.Common;
+using EFT.Dialogs;
 using EFT.InventoryLogic;
 using TraderModding.Config;
 
@@ -28,9 +29,8 @@ namespace TraderModding
         public static async void Postfix(EditBuildScreen __instance)
         {
             
-            if (FieldInfos.EditBuildScreen__onlyAvailableToggle == null) { ConsoleScreen.LogError("FieldInfo for onlyAvailableItems == null"); return; }
 
-            Globals.checkbox_availableOnly_toggle = (Toggle)FieldInfos.EditBuildScreen__onlyAvailableToggle.GetValue(__instance);
+            Globals.checkbox_availableOnly_toggle = __instance._onlyAvailableToggle;
             if (Globals.checkbox_availableOnly_toggle == null) { ConsoleScreen.LogError("Couldn't get checkbox for onlyAvailableItems"); return; }
 
             // Clone the existing checkbox and parent it to the toggle group
@@ -90,7 +90,7 @@ namespace TraderModding
             
             
             // Clone a button to detach used items
-            ButtonWithHint assembleButton = (ButtonWithHint)FieldInfos.EditBuildScreen__assembleButton.GetValue(__instance);
+            ButtonWithHint assembleButton = __instance._assembleButton;
             if (assembleButton == null) { ConsoleScreen.LogError("Couldn't get assemble button to clone"); return; }
 
             // Instantiate and parent
@@ -104,7 +104,7 @@ namespace TraderModding
 
             // Overwrite listeners and set label text
             ButtonWithHint detachButtonWithHint = detachItemsButton.GetComponent<ButtonWithHint>();
-            Button detachButton = (Button)FieldInfos.ButtonWithHint__button.GetValue(detachButtonWithHint);
+            Button detachButton = detachButtonWithHint._button;
             detachButton.onClick.RemoveAllListeners();
             detachButton.onClick.AddListener(Globals.script.TryToDetachInUseItems);
             
@@ -118,7 +118,7 @@ namespace TraderModding
                 detachIcon.gameObject.GetComponent<Image>().color = new Color(0.75f, 1f, 0.5f, 1.0f);
             }
 
-            TextMeshProUGUI detachLabel = (TextMeshProUGUI)FieldInfos.ButtonWithHint__label.GetValue(detachButtonWithHint);
+            TextMeshProUGUI detachLabel = detachButtonWithHint._label;
             detachLabel.text = "DETACH MODS IN USE";
             
             Globals.detachButtonCanvasGroup = detachItemsButton.GetComponent<CanvasGroup>();
@@ -135,7 +135,7 @@ namespace TraderModding
             
             // Overwrite listeners and set label text
             ButtonWithHint quickbuyButtonWithHint = quickbuyButton.GetComponent<ButtonWithHint>();
-            Button quickBuyButton = (Button)FieldInfos.ButtonWithHint__button.GetValue(quickbuyButtonWithHint);
+            Button quickBuyButton = quickbuyButtonWithHint._button;
             quickBuyButton.onClick.RemoveAllListeners();
             quickBuyButton.onClick.AddListener(Globals.script.TryToBuyItems);
             
@@ -146,11 +146,11 @@ namespace TraderModding
             if (iconT != null) {
                 iconT.localPosition = Vector3.zero;
                 Image icon = iconT.gameObject.GetComponent<Image>();
-                icon.sprite = EFTHardSettings.Instance.StaticIcons.DialogLineSprites[GClass3666.EDialogLineIconType.ShoppingCart];
+                icon.sprite = EFTHardSettings.Instance.StaticIcons.DialogLineSprites[DialogLineTemplate.EDialogLineIconType.ShoppingCart];
                 icon.color = new Color(0.5f, 1f, 0.3f, 1.0f);
             }
 
-            TextMeshProUGUI label = (TextMeshProUGUI)FieldInfos.ButtonWithHint__label.GetValue(quickbuyButtonWithHint);
+            TextMeshProUGUI label = quickbuyButtonWithHint._label;
             label.text = "QUICK BUY ITEMS";
             
             Globals.quickbuyButtonCanvasGroup = quickbuyButton.GetComponent<CanvasGroup>();
@@ -159,7 +159,7 @@ namespace TraderModding
             
             
             // Get all mods that exist
-            ItemFactoryClass itemFactoryClass = Singleton<ItemFactoryClass>.Instance;
+            ItemFactory itemFactoryClass = Singleton<ItemFactory>.Instance;
             if (itemFactoryClass == null)
                 return;
 
@@ -170,8 +170,8 @@ namespace TraderModding
 
             // Create a fake stash to hold a pool of fake available items, we move mods in here when they should show up in the modding screen
             Globals.fakestash = itemFactoryClass.CreateFakeStash();
-            Globals.fakestash.Grids[0] = new GClass3115(Guid.NewGuid().ToString(), 30, 1, true, Array.Empty<ItemFilter>(),  Globals.fakestash);
-            Globals.fakestashTraderController = new TraderControllerClass( Globals.fakestash, "TraderModdingStash", Guid.NewGuid().ToString(), false);
+            Globals.fakestash.Grids[0] = new CornucopiaGrid(Guid.NewGuid().ToString(), 30, 1, true, Array.Empty<ItemFilter>(),  Globals.fakestash);
+            Globals.fakestashTraderController = new ItemController( Globals.fakestash, "TraderModdingStash", Guid.NewGuid().ToString(), false);
             
             // Set fake items stack size and lock state to be moved
             foreach (Item item in Globals.allmods)
@@ -184,8 +184,8 @@ namespace TraderModding
             }
             
             // Get the player profile
-            if (FieldInfos.EditBuildScreen_profile_0 == null) { ConsoleScreen.LogError("FieldInfo for profile == null"); return; }
-            Globals.profile = (Profile)FieldInfos.EditBuildScreen_profile_0.GetValue(__instance);
+            if (FieldInfos.EditBuildScreen_profile == null) { ConsoleScreen.LogError("FieldInfo for profile == null"); return; }
+            Globals.profile = (Profile)FieldInfos.EditBuildScreen_profile.GetValue(__instance);
             if (Globals.profile == null) { ConsoleScreen.LogError("profile == null"); }
         }
     }
@@ -199,7 +199,7 @@ namespace TraderModding
         }
 
         [PatchPostfix]
-        public static void Postfix(EditBuildScreen __instance, EditBuildScreen.GClass3881 controller)
+        public static void Postfix(EditBuildScreen __instance, EditBuildScreen.EditBuildScreenController controller)
         {
             Globals.isOnModdingScreen = true;
             
@@ -213,7 +213,7 @@ namespace TraderModding
             
             if (Globals.buildCostTextGO == null && Globals.buildCostPanelGO != null)
             {
-                TextMeshProUGUI weaponName = (TextMeshProUGUI)FieldInfos.EditBuildScreen__weaponName.GetValue(__instance);
+                TextMeshProUGUI weaponName = __instance._weaponName;
 
                 if (weaponName != null)
                 {
@@ -277,8 +277,8 @@ namespace TraderModding
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.FirstMethod(typeof(GClass3470),
-                x => x.Name == nameof(GClass3470.Assemble));
+            return AccessTools.FirstMethod(typeof(WeaponAssembler),
+                x => x.Name == nameof(WeaponAssembler.Assemble));
         }
 
         [PatchPostfix]

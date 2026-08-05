@@ -1,4 +1,3 @@
-using Comfort.Common;
 using System.Collections.Generic;
 using System.Linq;
 using System;
@@ -9,9 +8,9 @@ using UnityEngine;
 using TMPro;
 using SPT.Reflection.Utils;
 using EFT.Trading;
-using System.Collections;
-using System.Runtime.Remoting.Messaging;
-using System.Threading.Tasks;
+using Diz.LanguageExtensions;
+using Diz.Utils;
+using EFT.Communications;
 using TraderModding.Config;
 
 namespace TraderModding
@@ -19,7 +18,7 @@ namespace TraderModding
     public class TraderModdingScript : MonoBehaviour
     {
         public EditBuildScreen __instance;
-        public ISession __session;
+        public IEftSession __session;
         public Item weaponBody = null;
 
         TraderData traderData;
@@ -125,7 +124,7 @@ namespace TraderModding
             }
             
 
-            GClass3468 manip = new GClass3468(__instance.InventoryController, new CompoundItem[] { (CompoundItem)Globals.fakestashTraderController.RootItem }, playeritems_usable_mods, Globals.profile, __session.RagFair.Available);
+            EditBuildManipulation manip = new EditBuildManipulation(__instance.InventoryController, new CompoundItem[] { (CompoundItem)Globals.fakestashTraderController.RootItem }, playeritems_usable_mods, Globals.profile, __session.RagFair.Available);
             __instance.UpdateManipulation(manip);
             __instance.RefreshWeapon();
         }
@@ -275,7 +274,7 @@ namespace TraderModding
             if (Globals.itemsToBuy.Count == 0)
                 return;
 
-            ITraderInteractions traderInteractions = ClientAppUtils.GetMainApp().Session;
+            ITradingSession traderInteractions = ClientAppUtils.GetMainApp().Session;
 
             Dictionary<char, MongoID> map_currency = new Dictionary<char, MongoID>()
             {
@@ -291,14 +290,14 @@ namespace TraderModding
                 // Skip flea items for now
                 if (modInfo.trader_id == "")
                 {
-                    NotificationManagerClass.DisplayWarningNotification("Skipping flea item: " + itemToBuyMongoID.LocalizedShortName(), EFT.Communications.ENotificationDurationType.Long);
+                    NotificationManager.DisplayWarningNotification("Skipping flea item: " + itemToBuyMongoID.LocalizedShortName(), EFT.Communications.ENotificationDurationType.Long);
                     continue;
                 }
                 
                 // Check if limit reached
                 if (modInfo.limit_max > 0 && modInfo.limit_current >= modInfo.limit_max)
                 {
-                    NotificationManagerClass.DisplayWarningNotification(
+                    NotificationManager.DisplayWarningNotification(
                         itemToBuyMongoID.LocalizedShortName() + " limit reached (" + modInfo.limit_current + "/" + modInfo.limit_max + ")",
                         EFT.Communications.ENotificationDurationType.Long);
                     continue;
@@ -314,7 +313,7 @@ namespace TraderModding
                 // If there is no stack of that currency, or not enough, you broke :)
                 if (money_stacks.Count == 0 || money_stacks.Sum(item => item.StackObjectsCount) < cost_amount)
                 {
-                    NotificationManagerClass.DisplayWarningNotification("Not enough money for: " + itemToBuyMongoID.LocalizedShortName(), EFT.Communications.ENotificationDurationType.Long);
+                    NotificationManager.DisplayWarningNotification("Not enough money for: " + itemToBuyMongoID.LocalizedShortName(), EFT.Communications.ENotificationDurationType.Long);
                     continue;
                 }
 
@@ -332,7 +331,7 @@ namespace TraderModding
                     Globals.traderModInfo[itemToBuyMongoID].limit_current++;
                     string costText = modInfo.cost_string;
                     TraderModdingUtils.TransformPriceTextToColored(ref costText);
-                    NotificationManagerClass.DisplayMessageNotification("Bought " + itemToBuyMongoID.LocalizedShortName() + " for " + costText, EFT.Communications.ENotificationDurationType.Long);
+                    NotificationManager.DisplayMessageNotification("Bought " + itemToBuyMongoID.LocalizedShortName() + " for " + costText, EFT.Communications.ENotificationDurationType.Long);
                 }
             }
 
@@ -423,7 +422,7 @@ namespace TraderModding
                     {
                         // Try to move the item to stash
                         bool moveSuccess = false;
-                        GStruct154<GInterface424> moveOperationSimulation = InteractionsHandlerClass.QuickFindAppropriatePlace(bestCandidateToDetach, __instance.InventoryController, __instance.InventoryController.Inventory.Stash.ToEnumerable<StashItemClass>(), InteractionsHandlerClass.EMoveItemOrder.TryTransfer, true);
+                        OperationResult<IItemOperationResult> moveOperationSimulation = ItemManipulator.QuickFindAppropriatePlace(bestCandidateToDetach, __instance.InventoryController, __instance.InventoryController.Inventory.Stash.ToEnumerable<Stash>(), ItemManipulator.EMoveItemOrder.TryTransfer, true);
                         if (moveOperationSimulation.Succeeded)
                         {
                             var moveItemTask = __instance.InventoryController.TryRunNetworkTransaction(moveOperationSimulation, null);
@@ -445,18 +444,18 @@ namespace TraderModding
                         string detachText = TraderModdingUtils.ColorText(moveItemName, "c4bc89") + " from " +
                                             TraderModdingUtils.ColorText(parentName, "c4bc89");
                         if (moveSuccess)
-                            NotificationManagerClass.DisplayMessageNotification("Detached " + detachText);
+                            NotificationManager.DisplayMessageNotification("Detached " + detachText);
                         else
-                            NotificationManagerClass.DisplayWarningNotification("Detaching of " + detachText + " failed!");
+                            NotificationManager.DisplayWarningNotification("Detaching of " + detachText + " failed!");
                     }
                     else
                     {
-                        NotificationManagerClass.DisplayWarningNotification("Did not detach " + moveItemName + ", because it is equipped!");
+                        NotificationManager.DisplayWarningNotification("Did not detach " + moveItemName + ", because it is equipped!");
                     }
                 }
                 else
                 {
-                    NotificationManagerClass.DisplayWarningNotification("Could not find any appropriate item to detach!");
+                    NotificationManager.DisplayWarningNotification("Could not find any appropriate item to detach!");
                 }
             }
 
