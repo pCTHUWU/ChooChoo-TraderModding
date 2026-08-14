@@ -401,6 +401,11 @@ namespace TraderModding
                 return;
             }
 
+            // Player offers only. Searching any owner type pulls in the flea's *trader* offers,
+            // and those are the very stock a loyalty level was blocking - anything that reaches
+            // this method is by definition not buyable from its trader, so its trader offers are
+            // locked too and every purchase of one fails. Buying from players is the fallback.
+            //
             // Ask the session directly rather than going through RagFair.GetOffers. That one keys
             // its cache on the screen's *current* filter rule rather than the one passed in, so it
             // hands back the build screen's offers and never runs our search; it also returns a
@@ -418,7 +423,7 @@ namespace TraderModding
                 0, 100,                                 // condition from / to
                 false,                                  // one hour expiration
                 true,                                   // removeBartering - cash offers only
-                0,                                      // offerOwnerType 0 = any, not trader-only
+                (int)EFT.UI.Ragfair.EOfferOwnerType.PlayerOwnerType,  // see note below
                 true,                                   // onlyFunctional
                 tpl.ToString(),                         // handbookId - the template we want
                 string.Empty,                           // linkedSearchId
@@ -438,6 +443,9 @@ namespace TraderModding
 
             EFT.UI.Ragfair.Offer offer = returnedOffers
                 .Where(o => o != null && o.Item != null && o.Item.TemplateId == tpl)
+                // Belt and braces on the owner-type filter above: a trader offer here is
+                // loyalty-locked and will always fail at purchase.
+                .Where(o => o.MemberType != EMemberCategory.Trader)
                 .Where(o => o.OnlyMoney && o.CanBeBought && !o.Locked && !o.NotAvailable && !o.Expired && !o.LimitsReached)
                 .OrderBy(o => o.SummaryCost)
                 .FirstOrDefault();
