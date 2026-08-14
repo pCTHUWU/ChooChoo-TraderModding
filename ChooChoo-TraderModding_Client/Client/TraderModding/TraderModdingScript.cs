@@ -366,26 +366,40 @@ namespace TraderModding
                 return;
             }
 
-            // Search for this one template: cash offers only, cheapest first.
-            EFT.UI.Ragfair.FilterRule rule = new EFT.UI.Ragfair.FilterRule();
-            rule.ViewListType = EFT.UI.Ragfair.EViewListType.AllOffers;
-            rule.Page = 0;
-            rule.SortType = EFT.UI.Ragfair.ESortType.Price;
-            rule.SortDirection = false;
-            rule.RemoveBartering = true;
-            rule.FilterSearchId = tpl.ToString();
+            // Ask the session directly rather than going through RagFair.GetOffers. That one keys
+            // its cache on the screen's *current* filter rule rather than the one passed in, so it
+            // hands back the build screen's offers and never runs our search; it also returns a
+            // default success while another fetch is in flight, and clears the shared offer list
+            // the flea UI is bound to. The backend takes the template as handbookId - there is no
+            // filterSearchId on this call, which is why setting that on the rule did nothing.
+            var offersResult = await __session.GetOffers(
+                0,                                      // page
+                15,                                     // limit
+                (int)EFT.UI.Ragfair.ESortType.Price,    // sort by price
+                false,                                  // ascending
+                0,                                      // any currency
+                0, 0,                                   // price from / to
+                0, 0,                                   // quantity from / to
+                0, 100,                                 // condition from / to
+                false,                                  // one hour expiration
+                true,                                   // removeBartering - cash offers only
+                0,                                      // offerOwnerType 0 = any, not trader-only
+                true,                                   // onlyFunctional
+                tpl.ToString(),                         // handbookId - the template we want
+                string.Empty,                           // linkedSearchId
+                string.Empty,                           // neededSearchId
+                new Dictionary<string, int>(),          // buildItems
+                0,                                      // buildCount
+                false);                                 // updateOfferCount
 
-            // Result<T> is a struct, so there is nothing to null-check here.
-            var offersResult = await ragfair.GetOffers(false, rule);
-            if (!offersResult.Succeed)
+            if (offersResult.Failed || offersResult.Value.offers == null)
             {
                 NotificationManager.DisplayWarningNotification("Flea search failed for " + itemName, ENotificationDurationType.Long);
                 return;
             }
 
-            // GetOffers fills RagFair.Offers. Narrow to this template ourselves rather than trusting
-            // the filter, then take the cheapest offer that is actually purchasable right now.
-            EFT.UI.Ragfair.Offer offer = ragfair.Offers
+            EFT.UI.Ragfair.Offer[] returnedOffers = offersResult.Value.offers;
+            EFT.UI.Ragfair.Offer offer = returnedOffers
                 .Where(o => o != null && o.Item != null && o.Item.TemplateId == tpl)
                 .Where(o => o.OnlyMoney && o.CanBeBought && !o.Locked && !o.NotAvailable && !o.Expired && !o.LimitsReached)
                 .OrderBy(o => o.SummaryCost)
@@ -393,7 +407,11 @@ namespace TraderModding
 
             if (offer == null)
             {
-                NotificationManager.DisplayWarningNotification("No cash offer found for " + itemName, ENotificationDurationType.Long);
+                // Report the raw count too - "none returned" and "returned but all rejected" are
+                // very different problems and otherwise look identical from in game.
+                NotificationManager.DisplayWarningNotification(
+                    "No cash offer found for " + itemName + " (" + returnedOffers.Length + " returned)",
+                    ENotificationDurationType.Long);
                 return;
             }
 
