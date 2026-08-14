@@ -122,7 +122,8 @@ namespace TraderModding
             detachLabel.text = "DETACH MODS IN USE";
             
             Globals.detachButtonCanvasGroup = detachItemsButton.GetComponent<CanvasGroup>();
-            Globals.detachButtonCanvasGroup.alpha = 0.5f;
+            TraderModdingUtils.SetButtonUsable(
+                Globals.detachButtonCanvasGroup, false, TraderModdingUtils.DetachButtonDimmedAlpha);
             
             
             
@@ -154,7 +155,8 @@ namespace TraderModding
             label.text = "QUICK BUY ITEMS";
             
             Globals.quickbuyButtonCanvasGroup = quickbuyButton.GetComponent<CanvasGroup>();
-            Globals.quickbuyButtonCanvasGroup.alpha = 0.4f;
+            TraderModdingUtils.SetButtonUsable(
+                Globals.quickbuyButtonCanvasGroup, false, TraderModdingUtils.QuickBuyButtonDimmedAlpha);
             
             
             

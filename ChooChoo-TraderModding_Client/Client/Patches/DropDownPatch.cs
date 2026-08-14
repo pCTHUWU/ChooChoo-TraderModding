@@ -185,17 +185,17 @@ namespace TraderModding
             if (itemNeedsToBeBought && (Globals.traderModInfo.TryGetValue(item.TemplateId, out var tinfo) && !tinfo.trader_id.IsNullOrEmpty()))
             {
                 Globals.itemsToBuy.Add(item.TemplateId);
-                
-                if (Globals.quickbuyButtonCanvasGroup != null)
-                    Globals.quickbuyButtonCanvasGroup.alpha = 1.0f;
+
+                TraderModdingUtils.SetButtonUsable(
+                    Globals.quickbuyButtonCanvasGroup, true, TraderModdingUtils.QuickBuyButtonDimmedAlpha);
             }
 
             if (itemNeedsToBeDetached)
             {
                 Globals.itemsToDetach.Add(item.TemplateId);
 
-                if (Globals.detachButtonCanvasGroup != null)
-                    Globals.detachButtonCanvasGroup.alpha = 1.0f;
+                TraderModdingUtils.SetButtonUsable(
+                    Globals.detachButtonCanvasGroup, true, TraderModdingUtils.DetachButtonDimmedAlpha);
             }
         }
     }

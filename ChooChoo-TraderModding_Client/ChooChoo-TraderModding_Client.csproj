@@ -1,7 +1,9 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <TargetFramework>netstandard2.1</TargetFramework>
+    <SptRoot Condition="'$(SptRoot)'==''">C:\SPT</SptRoot>
+    <DeployToSpt Condition="'$(DeployToSpt)'==''">false</DeployToSpt>
         <RootNamespace>TraderModding</RootNamespace>
         <AssemblyName>ChooChoo-TraderModding</AssemblyName>
         <LangVersion>10</LangVersion>
@@ -13,82 +15,82 @@
     <!-- Local Assembly References -->
     <ItemGroup>
         <Reference Include="0Harmony">
-            <HintPath>..\..\..\BepInEx\core\0Harmony.dll</HintPath>
+            <HintPath>$(SptRoot)\BepInEx\core\0Harmony.dll</HintPath>
         </Reference>
         <Reference Include="Assembly-CSharp">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll</HintPath>
         </Reference>
         <Reference Include="BepInEx">
-            <HintPath>..\..\..\BepInEx\core\BepInEx.dll</HintPath>
+            <HintPath>$(SptRoot)\BepInEx\core\BepInEx.dll</HintPath>
         </Reference>
         <Reference Include="Comfort">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\Comfort.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\Comfort.dll</HintPath>
         </Reference>
         <Reference Include="Comfort.Unity">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\Comfort.Unity.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\Comfort.Unity.dll</HintPath>
         </Reference>
         <Reference Include="ConfigurationManager">
-            <HintPath>..\..\..\BepInEx\plugins\spt\ConfigurationManager\ConfigurationManager.dll</HintPath>
+            <HintPath>$(SptRoot)\BepInEx\plugins\spt\ConfigurationManager\ConfigurationManager.dll</HintPath>
         </Reference>
         <Reference Include="DOTween">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\DOTween.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\DOTween.dll</HintPath>
         </Reference>
         <Reference Include="DOTween.Modules">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\DOTween.Modules.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\DOTween.Modules.dll</HintPath>
         </Reference>
         <Reference Include="Newtonsoft.Json">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\Newtonsoft.Json.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\Newtonsoft.Json.dll</HintPath>
         </Reference>
         <Reference Include="Sirenix.Serialization">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\Sirenix.Serialization.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\Sirenix.Serialization.dll</HintPath>
         </Reference>
         <Reference Include="spt-common">
-            <HintPath>..\..\..\BepInEx\plugins\spt\spt-common.dll</HintPath>
+            <HintPath>$(SptRoot)\BepInEx\plugins\spt\spt-common.dll</HintPath>
         </Reference>
         <Reference Include="spt-core">
-            <HintPath>..\..\..\BepInEx\plugins\spt\spt-core.dll</HintPath>
+            <HintPath>$(SptRoot)\BepInEx\plugins\spt\spt-core.dll</HintPath>
         </Reference>
         <Reference Include="spt-custom">
-            <HintPath>..\..\..\BepInEx\plugins\spt\spt-custom.dll</HintPath>
+            <HintPath>$(SptRoot)\BepInEx\plugins\spt\spt-custom.dll</HintPath>
         </Reference>
         <Reference Include="spt-debugging">
-            <HintPath>..\..\..\BepInEx\plugins\spt\spt-debugging.dll</HintPath>
+            <HintPath>$(SptRoot)\BepInEx\plugins\spt\spt-debugging.dll</HintPath>
         </Reference>
         <Reference Include="spt-reflection">
-            <HintPath>..\..\..\BepInEx\plugins\spt\spt-reflection.dll</HintPath>
+            <HintPath>$(SptRoot)\BepInEx\plugins\spt\spt-reflection.dll</HintPath>
         </Reference>
         <Reference Include="spt-singleplayer">
-            <HintPath>..\..\..\BepInEx\plugins\spt\spt-singleplayer.dll</HintPath>
+            <HintPath>$(SptRoot)\BepInEx\plugins\spt\spt-singleplayer.dll</HintPath>
         </Reference>
         <Reference Include="Unity.TextMeshPro">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\Unity.TextMeshPro.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\Unity.TextMeshPro.dll</HintPath>
         </Reference>
         <Reference Include="UnityEngine">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\UnityEngine.dll</HintPath>
         </Reference>
         <Reference Include="UnityEngine.CoreModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
         </Reference>
         <Reference Include="UnityEngine.InputLegacyModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.InputLegacyModule.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\UnityEngine.InputLegacyModule.dll</HintPath>
         </Reference>
         <Reference Include="UnityEngine.InputModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.InputModule.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\UnityEngine.InputModule.dll</HintPath>
         </Reference>
         <Reference Include="UnityEngine.TextRenderingModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.TextRenderingModule.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\UnityEngine.TextRenderingModule.dll</HintPath>
         </Reference>
         <Reference Include="UnityEngine.UI">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.UI.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\UnityEngine.UI.dll</HintPath>
         </Reference>
         <Reference Include="UnityEngine.UIModule">
-            <HintPath>..\..\..\EscapeFromTarkov_Data\Managed\UnityEngine.UIModule.dll</HintPath>
+            <HintPath>$(SptRoot)\EscapeFromTarkov_Data\Managed\UnityEngine.UIModule.dll</HintPath>
         </Reference>
     </ItemGroup>
 
-    <!-- Post-Build Copy Events -->
+    <!-- Post-Build Copy Events: opt-in, -p:DeployToSpt=true -->
     <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-        <Exec Command="xcopy /y &quot;$(TargetPath)&quot; &quot;$(ProjectDir)..\..\..\BepInEx\plugins&quot;&#xD;&#xA;&#xD;&#xA;mkdir &quot;$(ProjectDir)..\Release\BepInEx\plugins&quot;&#xD;&#xA;xcopy /y &quot;$(TargetPath)&quot; &quot;$(ProjectDir)..\Release\BepInEx\plugins&quot;" />
+    <Exec Condition="'$(DeployToSpt)'=='true'" Command="xcopy /y &quot;$(TargetPath)&quot; &quot;$(SptRoot)\BepInEx\plugins&quot;" />
     </Target>
 
 </Project>

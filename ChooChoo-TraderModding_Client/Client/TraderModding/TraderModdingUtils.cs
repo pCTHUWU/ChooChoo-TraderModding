@@ -275,16 +275,43 @@ namespace TraderModding
             buildCostText.text = final_text;
         }
 
+        /// <summary>Dimmed alpha for DETACH MODS IN USE when there is nothing to detach.</summary>
+        public const float DetachButtonDimmedAlpha = 0.5f;
+
+        /// <summary>Dimmed alpha for QUICK BUY ITEMS when there is nothing to buy.</summary>
+        public const float QuickBuyButtonDimmedAlpha = 0.4f;
+
+        /// <summary>
+        /// Sets a cloned button's CanvasGroup so that how it looks and whether it works agree.
+        ///
+        /// <para>
+        /// Both extra buttons are clones of ASSEMBLE taken during <c>EditBuildScreen.Awake</c>,
+        /// while ASSEMBLE is still disabled - and EFT greys a button out through its CanvasGroup,
+        /// setting <c>alpha</c>, <c>interactable</c> and <c>blocksRaycasts</c> together. The clones
+        /// therefore start with the latter two false, and every site here used to write only
+        /// <c>alpha</c>. QUICK BUY ITEMS lit to full brightness the moment something was buyable
+        /// and still could not be clicked; and because it never blocked raycasts the pointer went
+        /// straight through it to the draggable Build Cost panel behind, so the panel could be
+        /// dragged by grabbing the very button that refused to respond.
+        /// </para>
+        /// </summary>
+        public static void SetButtonUsable(CanvasGroup group, bool usable, float dimmedAlpha)
+        {
+            if (group == null)
+                return;
+
+            group.alpha = usable ? 1.0f : dimmedAlpha;
+            group.interactable = usable;
+            group.blocksRaycasts = usable;
+        }
+
         public static void ClearBuyAndDetachItems()
         {
             Globals.itemsToBuy.Clear();
             Globals.itemsToDetach.Clear();
 
-            if (Globals.detachButtonCanvasGroup != null)
-                Globals.detachButtonCanvasGroup.alpha = 0.5f;
-            
-            if (Globals.quickbuyButtonCanvasGroup != null)
-                Globals.quickbuyButtonCanvasGroup.alpha = 0.4f;
+            SetButtonUsable(Globals.detachButtonCanvasGroup, false, DetachButtonDimmedAlpha);
+            SetButtonUsable(Globals.quickbuyButtonCanvasGroup, false, QuickBuyButtonDimmedAlpha);
         }
     }
 }
