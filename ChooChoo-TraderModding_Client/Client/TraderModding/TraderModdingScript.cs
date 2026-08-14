@@ -349,8 +349,8 @@ namespace TraderModding
                 try { cost_amount = Int32.Parse(modInfo.cost_string.Substring(0, modInfo.cost_string.Length - 1)); }
                 catch { continue; }
 
-                // Get the money to pay with
-                var money_stacks = __instance.InventoryController.Inventory.GetAllItemByTemplate(map_currency[modInfo.cost_string.Last()]).ToList();
+                // Get the money to pay with. Stash only, nothing locked - see GetSpendableMoney.
+                var money_stacks = GetSpendableMoney(map_currency[modInfo.cost_string.Last()]);
                 // If there is no stack of that currency, or not enough, you broke :)
                 if (money_stacks.Count == 0 || money_stacks.Sum(item => item.StackObjectsCount) < cost_amount)
                 {
@@ -386,6 +386,32 @@ namespace TraderModding
         }
 
         /// <summary>
+        /// The money the game itself treats as spendable: the stash, minus anything locked.
+        ///
+        /// GetAllItemByTemplate looks like the obvious call and is what this mod used to reach for,
+        /// but it runs through GetPlayerItems(EPlayerItems.All) - the stash *plus equipment*, which
+        /// means the rig, the pockets and the secure container. It would spend the roubles being
+        /// held back for the next raid without ever mentioning it. The game's own
+        /// HandoverRagfairMoneyWindow reads Stash.GetAllItemsFromCollection() and skips
+        /// EItemPinLockState.Locked, so match that exactly.
+        ///
+        /// Pinned money stays spendable on purpose: the handover window only excludes Locked, and
+        /// this should not be stricter than the window it stands in for.
+        /// </summary>
+        private List<Item> GetSpendableMoney(MongoID currencyTpl)
+        {
+            Inventory inventory = __instance.InventoryController.Inventory;
+            if (inventory == null || inventory.Stash == null)
+                return new List<Item>();
+
+            return inventory.Stash.GetAllItemsFromCollection()
+                .Where(item => item != null
+                            && item.TemplateId == currencyTpl
+                            && item.PinLockState != EItemPinLockState.Locked)
+                .ToList();
+        }
+
+        /// <summary>
         /// Buy one mod off the flea market, for the mods no trader carries. Only ever takes cash
         /// offers: a barter offer would spend items out of the stash, which is far harder to undo
         /// than roubles.
@@ -416,7 +442,13 @@ namespace TraderModding
                 0,                                      // page
                 15,                                     // limit
                 (int)EFT.UI.Ragfair.ESortType.Price,    // sort by price
-                false,                                  // ascending
+                false,                                  // direction: false is cheapest-first. Named
+                                                        // "direction", not "ascending" - SortOffers
+                                                        // does ThenBy(RequirementsCost) when it is
+                                                        // false, and the flea's own default rule
+                                                        // pairs it with Price for its default view.
+                                                        // Matters: this limit of 15 has to be the
+                                                        // cheapest 15, not the dearest.
                 0,                                      // any currency
                 0, 0,                                   // price from / to
                 0, 0,                                   // quantity from / to
@@ -476,7 +508,7 @@ namespace TraderModding
                 return;
             }
 
-            var money_stacks = __instance.InventoryController.Inventory.GetAllItemByTemplate(currencyTpl).ToList();
+            var money_stacks = GetSpendableMoney(currencyTpl);
             if (money_stacks.Count == 0 || money_stacks.Sum(item => item.StackObjectsCount) < cost)
             {
                 Warn("Not enough money for: " + itemName);
