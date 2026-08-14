@@ -272,14 +272,14 @@ namespace TraderModding
         /// <summary>On-screen message, mirrored to BepInEx/LogOutput.log.</summary>
         private static void Say(string message)
         {
-            Say(message);
+            NotificationManager.DisplayMessageNotification(message, ENotificationDurationType.Long);
             TraderModdingPlugin.Log?.LogInfo(message);
         }
 
         /// <summary>On-screen warning, mirrored to BepInEx/LogOutput.log.</summary>
         private static void Warn(string message)
         {
-            Warn(message);
+            NotificationManager.DisplayWarningNotification(message, ENotificationDurationType.Long);
             TraderModdingPlugin.Log?.LogWarning(message);
         }
 
