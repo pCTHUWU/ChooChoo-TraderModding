@@ -6,8 +6,16 @@ namespace TraderModding
 	[BepInPlugin("com.choochoo.tradermodding", "Choo² Trader Modding", "2.1.2")]
 	public class TraderModdingPlugin : BaseUnityPlugin
 	{
+		/// <summary>
+		/// Everything the mod shows on screen also goes here, so a buy trip can be read back out of
+		/// BepInEx/LogOutput.log instead of off a screenshot.
+		/// </summary>
+		internal static BepInEx.Logging.ManualLogSource Log;
+
 		private void Awake()
 		{
+			Log = Logger;
+
 			TraderModdingConfig.InitConfig(Config);
 
             new EditBuildScreenPatch().Enable();

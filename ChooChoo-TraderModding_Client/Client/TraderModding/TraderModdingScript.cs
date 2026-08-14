@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using System;
 using EFT;
@@ -269,10 +269,47 @@ namespace TraderModding
             UpdateBuildCostPanel();
         }
 
+        /// <summary>On-screen message, mirrored to BepInEx/LogOutput.log.</summary>
+        private static void Say(string message)
+        {
+            Say(message);
+            TraderModdingPlugin.Log?.LogInfo(message);
+        }
+
+        /// <summary>On-screen warning, mirrored to BepInEx/LogOutput.log.</summary>
+        private static void Warn(string message)
+        {
+            Warn(message);
+            TraderModdingPlugin.Log?.LogWarning(message);
+        }
+
+        /// <summary>Log only - detail worth having after the fact but too noisy for the screen.</summary>
+        private static void Detail(string message)
+        {
+            TraderModdingPlugin.Log?.LogInfo(message);
+        }
+
+        /// <summary>Readable currency name, so a price in the log is never ambiguous.</summary>
+        private static string CurrencyName(MongoID templateId)
+        {
+            switch (templateId.ToString())
+            {
+                case "5449016a4bdc2d6f028b456f": return "RUB";
+                case "5696686a4bdc2da3298b456a": return "USD";
+                case "569668774bdc2da2298b4568": return "EUR";
+                default: return templateId.ToString();
+            }
+        }
+
         public async void TryToBuyItems()
         {
             if (Globals.itemsToBuy.Count == 0)
                 return;
+
+            Detail("QUICK BUY: " + Globals.itemsToBuy.Count + " item(s) queued, flea buying "
+                   + (TraderModdingConfig.QuickBuyFleaItems.Value
+                        ? (TraderModdingConfig.QuickBuyFleaDryRun.Value ? "on (DRY RUN)" : "on (LIVE - will spend money)")
+                        : "off"));
 
             ITradingSession traderInteractions = ClientAppUtils.GetMainApp().Session;
 
@@ -292,7 +329,7 @@ namespace TraderModding
                 {
                     if (!TraderModdingConfig.QuickBuyFleaItems.Value)
                     {
-                        NotificationManager.DisplayWarningNotification("Skipping flea item: " + itemToBuyMongoID.LocalizedShortName(), EFT.Communications.ENotificationDurationType.Long);
+                        Warn("Skipping flea item: " + itemToBuyMongoID.LocalizedShortName());
                         continue;
                     }
 
@@ -303,9 +340,7 @@ namespace TraderModding
                 // Check if limit reached
                 if (modInfo.limit_max > 0 && modInfo.limit_current >= modInfo.limit_max)
                 {
-                    NotificationManager.DisplayWarningNotification(
-                        itemToBuyMongoID.LocalizedShortName() + " limit reached (" + modInfo.limit_current + "/" + modInfo.limit_max + ")",
-                        EFT.Communications.ENotificationDurationType.Long);
+                    Warn(itemToBuyMongoID.LocalizedShortName() + " limit reached (" + modInfo.limit_current + "/" + modInfo.limit_max + ")");
                     continue;
                 }
 
@@ -319,7 +354,7 @@ namespace TraderModding
                 // If there is no stack of that currency, or not enough, you broke :)
                 if (money_stacks.Count == 0 || money_stacks.Sum(item => item.StackObjectsCount) < cost_amount)
                 {
-                    NotificationManager.DisplayWarningNotification("Not enough money for: " + itemToBuyMongoID.LocalizedShortName(), EFT.Communications.ENotificationDurationType.Long);
+                    Warn("Not enough money for: " + itemToBuyMongoID.LocalizedShortName());
                     continue;
                 }
 
@@ -337,7 +372,7 @@ namespace TraderModding
                     Globals.traderModInfo[itemToBuyMongoID].limit_current++;
                     string costText = modInfo.cost_string;
                     TraderModdingUtils.TransformPriceTextToColored(ref costText);
-                    NotificationManager.DisplayMessageNotification("Bought " + itemToBuyMongoID.LocalizedShortName() + " for " + costText, EFT.Communications.ENotificationDurationType.Long);
+                    Say("Bought " + itemToBuyMongoID.LocalizedShortName() + " for " + costText);
                 }
             }
 
@@ -362,7 +397,7 @@ namespace TraderModding
             EFT.UI.Ragfair.RagFair ragfair = __session.RagFair;
             if (ragfair == null || !ragfair.Available)
             {
-                NotificationManager.DisplayWarningNotification("Flea market unavailable, skipping " + itemName, ENotificationDurationType.Long);
+                Warn("Flea market unavailable, skipping " + itemName);
                 return;
             }
 
@@ -394,11 +429,13 @@ namespace TraderModding
 
             if (offersResult.Failed || offersResult.Value.offers == null)
             {
-                NotificationManager.DisplayWarningNotification("Flea search failed for " + itemName, ENotificationDurationType.Long);
+                Warn("Flea search failed for " + itemName);
                 return;
             }
 
             EFT.UI.Ragfair.Offer[] returnedOffers = offersResult.Value.offers;
+            Detail("  flea search " + itemName + " (" + tpl + "): " + returnedOffers.Length + " offer(s) returned");
+
             EFT.UI.Ragfair.Offer offer = returnedOffers
                 .Where(o => o != null && o.Item != null && o.Item.TemplateId == tpl)
                 .Where(o => o.OnlyMoney && o.CanBeBought && !o.Locked && !o.NotAvailable && !o.Expired && !o.LimitsReached)
@@ -409,62 +446,95 @@ namespace TraderModding
             {
                 // Report the raw count too - "none returned" and "returned but all rejected" are
                 // very different problems and otherwise look identical from in game.
-                NotificationManager.DisplayWarningNotification(
-                    "No cash offer found for " + itemName + " (" + returnedOffers.Length + " returned)",
-                    ENotificationDurationType.Long);
+                Warn("No cash offer found for " + itemName + " (" + returnedOffers.Length + " returned)");
                 return;
             }
 
-            MongoID currencyTpl;
-            switch (offer.MoneyType)
+            // Take the price from the offer's own requirement. SummaryCost is normalised to
+            // roubles, so on a dollar or euro offer it is the wrong number in the wrong currency -
+            // it made an affordable barrel look unaffordable by comparing roubles against dollars.
+            var requirement = offer.Requirements.FirstOrDefault(r => r != null && !string.IsNullOrEmpty(r.TemplateId));
+            if (requirement == null)
             {
-                case ECurrencyType.RUB: currencyTpl = "5449016a4bdc2d6f028b456f"; break;
-                case ECurrencyType.USD: currencyTpl = "5696686a4bdc2da3298b456a"; break;
-                case ECurrencyType.EUR: currencyTpl = "569668774bdc2da2298b4568"; break;
-                default:
-                    NotificationManager.DisplayWarningNotification("Unsupported currency on offer for " + itemName, ENotificationDurationType.Long);
-                    return;
+                Warn("Could not read the price of " + itemName);
+                return;
             }
 
-            int cost = offer.SummaryCost;
+            MongoID currencyTpl = requirement.TemplateId;
+            int cost = requirement.IntCount;
+            if (cost <= 0)
+            {
+                Warn("Nonsensical price on offer for " + itemName);
+                return;
+            }
+
             var money_stacks = __instance.InventoryController.Inventory.GetAllItemByTemplate(currencyTpl).ToList();
             if (money_stacks.Count == 0 || money_stacks.Sum(item => item.StackObjectsCount) < cost)
             {
-                NotificationManager.DisplayWarningNotification("Not enough money for: " + itemName, ENotificationDurationType.Long);
-                return;
-            }
-
-            if (TraderModdingConfig.QuickBuyFleaDryRun.Value)
-            {
-                NotificationManager.DisplayMessageNotification(
-                    "[DRY RUN] Would buy " + itemName + " off the flea for " + cost, ENotificationDurationType.Long);
+                Warn("Not enough money for: " + itemName);
                 return;
             }
 
             // The flea wants ItemReferences (money identified by id), not the TradingItemReference
             // stack-and-count structs the trader path passes to ConfirmPurchase.
-            CommoditiesToPurchase purchases = new CommoditiesToPurchase();
-            purchases.Add(new CommodityToPurchase(offer, 1,
-                new List<ItemReference>
+            //
+            // ExistingCount is the amount actually handed over - this is how the game's own
+            // HandoverRagfairMoneyWindow builds it, and it does not set RequiredCount at all.
+            // Passing the whole stack size here spends the whole stack: that is what cost 1,008,763
+            // roubles for a 63,913 rouble magazine. Take from as many stacks as the price needs.
+            List<ItemReference> moneyRefs = new List<ItemReference>();
+            int remaining = cost;
+            foreach (var stack in money_stacks)
+            {
+                if (remaining <= 0)
+                    break;
+
+                int take = Math.Min(stack.StackObjectsCount, remaining);
+                moneyRefs.Add(new ItemReference
                 {
-                    new ItemReference
-                    {
-                        Id = money_stacks[0].Id.ToString(),
-                        TemplateId = currencyTpl.ToString(),
-                        ExistingCount = money_stacks[0].StackObjectsCount,
-                        RequiredCount = cost,
-                        OnlyFunctional = false
-                    }
-                }));
+                    Id = stack.Id.ToString(),
+                    TemplateId = stack.TemplateId.ToString(),
+                    ExistingCount = take
+                });
+                remaining -= take;
+            }
+
+            if (remaining > 0)
+            {
+                Warn("Not enough money for: " + itemName);
+                return;
+            }
+
+            // Log the handover in full. An overcharge is invisible in the on-screen message, which
+            // only ever showed the asking price - this is the line that shows what is really paid.
+            Detail("  paying " + cost + " x " + requirement.TemplateId + " for " + itemName
+                   + " (offer " + offer.Id + ", seller " + (offer.User != null ? offer.User.Nickname : "?")
+                   + ", SummaryCost " + offer.SummaryCost + ")");
+            foreach (var r in moneyRefs)
+                Detail("    handing over " + r.ExistingCount + " from stack " + r.Id);
+
+            // Checked last, deliberately: everything above is a rehearsal of the real purchase, so
+            // the dry run logs the actual handover rather than just the asking price. The whole
+            // point is to be able to see an overcharge before it happens.
+            if (TraderModdingConfig.QuickBuyFleaDryRun.Value)
+            {
+                Say("[DRY RUN] Would buy " + itemName + " off the flea for "
+                    + cost + " " + CurrencyName(currencyTpl)
+                    + " (total handed over: " + moneyRefs.Sum(r => r.ExistingCount) + ")");
+                return;
+            }
+
+            CommoditiesToPurchase purchases = new CommoditiesToPurchase();
+            purchases.Add(new CommodityToPurchase(offer, 1, moneyRefs));
 
             var buyTask = ragfair.Purchase(purchases);
             if (!buyTask.IsCompleted)
                 await buyTask;
 
             if (buyTask.Result.Succeed)
-                NotificationManager.DisplayMessageNotification("Bought " + itemName + " off the flea for " + cost, ENotificationDurationType.Long);
+                Say("Bought " + itemName + " off the flea for " + cost + " " + CurrencyName(currencyTpl));
             else
-                NotificationManager.DisplayWarningNotification("Flea purchase failed for " + itemName, ENotificationDurationType.Long);
+                Warn("Flea purchase failed for " + itemName);
         }
 
         public async void TryToDetachInUseItems()
@@ -567,18 +637,18 @@ namespace TraderModding
                         string detachText = TraderModdingUtils.ColorText(moveItemName, "c4bc89") + " from " +
                                             TraderModdingUtils.ColorText(parentName, "c4bc89");
                         if (moveSuccess)
-                            NotificationManager.DisplayMessageNotification("Detached " + detachText);
+                            Say("Detached " + detachText);
                         else
-                            NotificationManager.DisplayWarningNotification("Detaching of " + detachText + " failed!");
+                            Warn("Detaching of " + detachText + " failed!");
                     }
                     else
                     {
-                        NotificationManager.DisplayWarningNotification("Did not detach " + moveItemName + ", because it is equipped!");
+                        Warn("Did not detach " + moveItemName + ", because it is equipped!");
                     }
                 }
                 else
                 {
-                    NotificationManager.DisplayWarningNotification("Could not find any appropriate item to detach!");
+                    Warn("Could not find any appropriate item to detach!");
                 }
             }
 
