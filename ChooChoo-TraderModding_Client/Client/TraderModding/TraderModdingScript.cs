@@ -287,10 +287,16 @@ namespace TraderModding
             foreach (var itemToBuyMongoID in Globals.itemsToBuy)
             {
                 ModInfo modInfo = Globals.traderModInfo[itemToBuyMongoID];
-                // Skip flea items for now
+                // No trader carries this one, so it has to come off the flea.
                 if (modInfo.trader_id == "")
                 {
-                    NotificationManager.DisplayWarningNotification("Skipping flea item: " + itemToBuyMongoID.LocalizedShortName(), EFT.Communications.ENotificationDurationType.Long);
+                    if (!TraderModdingConfig.QuickBuyFleaItems.Value)
+                    {
+                        NotificationManager.DisplayWarningNotification("Skipping flea item: " + itemToBuyMongoID.LocalizedShortName(), EFT.Communications.ENotificationDurationType.Long);
+                        continue;
+                    }
+
+                    await TryBuyFleaItem(itemToBuyMongoID);
                     continue;
                 }
                 
@@ -342,6 +348,105 @@ namespace TraderModding
             __instance.CreateBuildManipulation();
 
             RefreshEverything(true);
+        }
+
+        /// <summary>
+        /// Buy one mod off the flea market, for the mods no trader carries. Only ever takes cash
+        /// offers: a barter offer would spend items out of the stash, which is far harder to undo
+        /// than roubles.
+        /// </summary>
+        private async System.Threading.Tasks.Task TryBuyFleaItem(MongoID tpl)
+        {
+            string itemName = tpl.LocalizedShortName();
+
+            EFT.UI.Ragfair.RagFair ragfair = __session.RagFair;
+            if (ragfair == null || !ragfair.Available)
+            {
+                NotificationManager.DisplayWarningNotification("Flea market unavailable, skipping " + itemName, ENotificationDurationType.Long);
+                return;
+            }
+
+            // Search for this one template: cash offers only, cheapest first.
+            EFT.UI.Ragfair.FilterRule rule = new EFT.UI.Ragfair.FilterRule();
+            rule.ViewListType = EFT.UI.Ragfair.EViewListType.AllOffers;
+            rule.Page = 0;
+            rule.SortType = EFT.UI.Ragfair.ESortType.Price;
+            rule.SortDirection = false;
+            rule.RemoveBartering = true;
+            rule.FilterSearchId = tpl.ToString();
+
+            // Result<T> is a struct, so there is nothing to null-check here.
+            var offersResult = await ragfair.GetOffers(false, rule);
+            if (!offersResult.Succeed)
+            {
+                NotificationManager.DisplayWarningNotification("Flea search failed for " + itemName, ENotificationDurationType.Long);
+                return;
+            }
+
+            // GetOffers fills RagFair.Offers. Narrow to this template ourselves rather than trusting
+            // the filter, then take the cheapest offer that is actually purchasable right now.
+            EFT.UI.Ragfair.Offer offer = ragfair.Offers
+                .Where(o => o != null && o.Item != null && o.Item.TemplateId == tpl)
+                .Where(o => o.OnlyMoney && o.CanBeBought && !o.Locked && !o.NotAvailable && !o.Expired && !o.LimitsReached)
+                .OrderBy(o => o.SummaryCost)
+                .FirstOrDefault();
+
+            if (offer == null)
+            {
+                NotificationManager.DisplayWarningNotification("No cash offer found for " + itemName, ENotificationDurationType.Long);
+                return;
+            }
+
+            MongoID currencyTpl;
+            switch (offer.MoneyType)
+            {
+                case ECurrencyType.RUB: currencyTpl = "5449016a4bdc2d6f028b456f"; break;
+                case ECurrencyType.USD: currencyTpl = "5696686a4bdc2da3298b456a"; break;
+                case ECurrencyType.EUR: currencyTpl = "569668774bdc2da2298b4568"; break;
+                default:
+                    NotificationManager.DisplayWarningNotification("Unsupported currency on offer for " + itemName, ENotificationDurationType.Long);
+                    return;
+            }
+
+            int cost = offer.SummaryCost;
+            var money_stacks = __instance.InventoryController.Inventory.GetAllItemByTemplate(currencyTpl).ToList();
+            if (money_stacks.Count == 0 || money_stacks.Sum(item => item.StackObjectsCount) < cost)
+            {
+                NotificationManager.DisplayWarningNotification("Not enough money for: " + itemName, ENotificationDurationType.Long);
+                return;
+            }
+
+            if (TraderModdingConfig.QuickBuyFleaDryRun.Value)
+            {
+                NotificationManager.DisplayMessageNotification(
+                    "[DRY RUN] Would buy " + itemName + " off the flea for " + cost, ENotificationDurationType.Long);
+                return;
+            }
+
+            // The flea wants ItemReferences (money identified by id), not the TradingItemReference
+            // stack-and-count structs the trader path passes to ConfirmPurchase.
+            CommoditiesToPurchase purchases = new CommoditiesToPurchase();
+            purchases.Add(new CommodityToPurchase(offer, 1,
+                new List<ItemReference>
+                {
+                    new ItemReference
+                    {
+                        Id = money_stacks[0].Id.ToString(),
+                        TemplateId = currencyTpl.ToString(),
+                        ExistingCount = money_stacks[0].StackObjectsCount,
+                        RequiredCount = cost,
+                        OnlyFunctional = false
+                    }
+                }));
+
+            var buyTask = ragfair.Purchase(purchases);
+            if (!buyTask.IsCompleted)
+                await buyTask;
+
+            if (buyTask.Result.Succeed)
+                NotificationManager.DisplayMessageNotification("Bought " + itemName + " off the flea for " + cost, ENotificationDurationType.Long);
+            else
+                NotificationManager.DisplayWarningNotification("Flea purchase failed for " + itemName, ENotificationDurationType.Long);
         }
 
         public async void TryToDetachInUseItems()

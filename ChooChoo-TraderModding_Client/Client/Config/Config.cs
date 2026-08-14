@@ -38,6 +38,10 @@ namespace TraderModding.Config
         private const string InvertTradersSectionTitle = "7. Invert Trader Only Items";
         public static ConfigEntry<bool> InvertTraderSelection;
 
+        private const string FleaQuickBuySectionTitle = "8. Flea Quick Buy";
+        public static ConfigEntry<bool> QuickBuyFleaItems;
+        public static ConfigEntry<bool> QuickBuyFleaDryRun;
+
         public static void InitConfig(ConfigFile config)
         {
             // GENERAL
@@ -219,6 +223,23 @@ namespace TraderModding.Config
                 false,
                 "Instead of showing ONLY trader items and your own, show NO trader items");
             InvertTraderSelection.SettingChanged += InvertTraderSelectionChanged;
+
+
+            QuickBuyFleaDryRun = config.Bind(
+                FleaQuickBuySectionTitle,
+                "Flea dry run (spend nothing)",
+                true,
+                new ConfigDescription("Report which offer QUICK BUY would take for each flea-only mod, without actually buying it. Leave this on until you have watched it pick sensible offers a few times.",
+                null,
+                new ConfigurationManagerAttributes { IsAdvanced = false, Order = 1 }));
+
+            QuickBuyFleaItems = config.Bind(
+                FleaQuickBuySectionTitle,
+                "Quick buy flea-only items",
+                true,
+                new ConfigDescription("When QUICK BUY ITEMS runs, also buy mods that no trader sells, from the flea market. Only ever takes cash offers - barter offers would spend items out of your stash.",
+                null,
+                new ConfigurationManagerAttributes { IsAdvanced = false, Order = 0 }));
         }
 
 
