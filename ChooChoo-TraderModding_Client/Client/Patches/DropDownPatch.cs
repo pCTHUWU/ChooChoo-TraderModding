@@ -181,8 +181,12 @@ namespace TraderModding
             if (TraderModdingConfig.ShowPriceTagsOnWeaponItems.Value || (TraderModdingConfig.ShowPriceTags.Value && !Globals.itemsOnGun.Contains(item.TemplateId)))
                 TraderModdingUtils.AddItemPriceTag(modItemView, item, false);
 
-            // Add to the list of items to buy if necessary
-            if (itemNeedsToBeBought && (Globals.traderModInfo.TryGetValue(item.TemplateId, out var tinfo) && !tinfo.trader_id.IsNullOrEmpty()))
+            // Add to the list of items to buy if necessary. Flea-only mods carry no trader_id, so
+            // they were excluded here outright - which made the flea branch in TryToBuyItems
+            // unreachable. They now qualify whenever flea quick buy is switched on.
+            if (itemNeedsToBeBought
+                && Globals.traderModInfo.TryGetValue(item.TemplateId, out var tinfo)
+                && (!tinfo.trader_id.IsNullOrEmpty() || TraderModdingConfig.QuickBuyFleaItems.Value))
             {
                 Globals.itemsToBuy.Add(item.TemplateId);
 
